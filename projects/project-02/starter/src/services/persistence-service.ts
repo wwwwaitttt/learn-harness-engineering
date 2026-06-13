@@ -17,6 +17,8 @@ export class PersistenceService {
     fs.mkdirSync(this.dataDir, { recursive: true });
     fs.mkdirSync(this.documentsDir, { recursive: true });
     fs.mkdirSync(this.indexDir, { recursive: true });
+    fs.mkdirSync(path.join(this.dataDir, 'content'), { recursive: true });
+    fs.mkdirSync(path.join(this.dataDir, 'chunks'), { recursive: true });
   }
 
   /** Read a JSON file, returning null if it doesn't exist. */
@@ -31,7 +33,9 @@ export class PersistenceService {
     const fullPath = path.join(this.dataDir, relativePath);
     const dir = path.dirname(fullPath);
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(fullPath, JSON.stringify(data, null, 2), 'utf-8');
+    const tmpPath = `${fullPath}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf-8');
+    fs.renameSync(tmpPath, fullPath);
   }
 
   /** Read a text file. */
@@ -46,7 +50,9 @@ export class PersistenceService {
     const fullPath = path.join(this.dataDir, relativePath);
     const dir = path.dirname(fullPath);
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(fullPath, content, 'utf-8');
+    const tmpPath = `${fullPath}.tmp`;
+    fs.writeFileSync(tmpPath, content, 'utf-8');
+    fs.renameSync(tmpPath, fullPath);
   }
 
   /** Copy a file into the documents directory. */
@@ -62,6 +68,14 @@ export class PersistenceService {
     const filePath = path.join(this.documentsDir, filename);
     if (fs.existsSync(filePath)) {
       fs.unlinkSync(filePath);
+    }
+  }
+
+  /** Delete a file relative to the data directory. */
+  deleteFile(relativePath: string): void {
+    const fullPath = path.join(this.dataDir, relativePath);
+    if (fs.existsSync(fullPath)) {
+      fs.unlinkSync(fullPath);
     }
   }
 

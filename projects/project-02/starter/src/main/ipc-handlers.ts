@@ -1,4 +1,4 @@
-import { IpcMain } from 'electron';
+import { BrowserWindow, IpcMain, OpenDialogOptions, dialog } from 'electron';
 import { DocumentService } from '../services/document-service';
 import { IndexingService } from '../services/indexing-service';
 import { QaService } from '../services/qa-service';
@@ -18,12 +18,29 @@ export function registerIpcHandlers(ipcMain: IpcMain, services: Services) {
     return documentService.listDocuments();
   });
 
+  ipcMain.handle(IPC_CHANNELS.SELECT_IMPORT_FILES, async event => {
+    const window = BrowserWindow.fromWebContents(event.sender);
+    const options: OpenDialogOptions = {
+      title: 'Import documents',
+      properties: ['openFile', 'multiSelections'],
+      filters: [{ name: 'Text and Markdown', extensions: ['txt', 'md'] }],
+    };
+
+    return window
+      ? dialog.showOpenDialog(window, options)
+      : dialog.showOpenDialog(options);
+  });
+
   ipcMain.handle(IPC_CHANNELS.IMPORT_DOCUMENT, async (_event, filePath: string) => {
     return documentService.importDocument(filePath);
   });
 
   ipcMain.handle(IPC_CHANNELS.GET_DOCUMENT, async (_event, id: string) => {
     return documentService.getDocument(id);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.GET_DOCUMENT_CONTENT, async (_event, id: string) => {
+    return documentService.getDocumentContent(id);
   });
 
   ipcMain.handle(IPC_CHANNELS.DELETE_DOCUMENT, async (_event, id: string) => {

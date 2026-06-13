@@ -5,6 +5,7 @@ import { Document } from '../shared/types';
 import { PersistenceService } from './persistence-service';
 
 const DOCUMENTS_META = 'documents-meta.json';
+const INDEX_META = 'index-meta.json';
 
 export class DocumentService {
   private persistence: PersistenceService;
@@ -16,7 +17,7 @@ export class DocumentService {
   /** List all imported documents. */
   listDocuments(): Document[] {
     const docs = this.persistence.readJson<Document[]>(DOCUMENTS_META);
-    return docs ?? [];
+    return (docs ?? []).map(doc => this.normalizeDocument(doc));
   }
 
   /** Import a file from the given path. */
@@ -25,21 +26,29 @@ export class DocumentService {
       throw new Error(`File not found: ${filePath}`);
     }
 
+    const ext = path.extname(filePath).toLowerCase();
+    if (!['.txt', '.md'].includes(ext)) {
+      throw new Error('Only .txt and .md files can be imported.');
+    }
+
     const filename = path.basename(filePath);
     const content = fs.readFileSync(filePath, 'utf-8');
     const stats = fs.statSync(filePath);
+    const id = uuidv4();
+    const storedFilename = `${id}${ext || '.txt'}`;
 
     const doc: Document = {
-      id: uuidv4(),
+      id,
       title: filename.replace(/\.[^.]+$/, ''),
       filename,
+      storedFilename,
       importedAt: new Date().toISOString(),
       size: stats.size,
       status: 'imported',
     };
 
     // Copy file to data directory
-    this.persistence.copyFileToDocuments(filePath, filename);
+    this.persistence.copyFileToDocuments(filePath, storedFilename);
 
     // Store content for indexing
     this.persistence.writeText(`content/${doc.id}.txt`, content);
@@ -80,10 +89,25 @@ export class DocumentService {
     const doc = docs.find(d => d.id === id);
     if (!doc) return false;
 
-    this.persistence.deleteFromDocuments(doc.filename);
+    this.persistence.deleteFromDocuments(doc.storedFilename);
+    this.persistence.deleteFile(`content/${doc.id}.txt`);
+    this.persistence.deleteFile(`chunks/${doc.id}.json`);
+
+    const indexMeta = this.persistence.readJson<Record<string, string[]>>(INDEX_META) ?? {};
+    if (indexMeta[doc.id]) {
+      delete indexMeta[doc.id];
+      this.persistence.writeJson(INDEX_META, indexMeta);
+    }
 
     const updated = docs.filter(d => d.id !== id);
     this.persistence.writeJson(DOCUMENTS_META, updated);
     return true;
+  }
+
+  private normalizeDocument(doc: Document): Document {
+    return {
+      ...doc,
+      storedFilename: doc.storedFilename ?? doc.filename,
+    };
   }
 }

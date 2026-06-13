@@ -1,16 +1,9 @@
 import { v4 as uuidv4 } from 'uuid';
-import { Chunk, Document } from '../shared/types';
+import { Chunk, Document, IndexStatus } from '../shared/types';
 import { PersistenceService } from './persistence-service';
 
 const INDEX_META = 'index-meta.json';
 const CHUNKS_DIR = 'chunks';
-
-interface IndexStatus {
-  status: 'idle' | 'indexing' | 'ready' | 'error';
-  currentIndexed: number;
-  totalDocuments: number;
-  lastIndexed: string | null;
-}
 
 export class IndexingService {
   private persistence: PersistenceService;
@@ -31,6 +24,10 @@ export class IndexingService {
       }
       const chunks = this.chunkDocument(documentId, content);
       this.persistence.writeJson(`${CHUNKS_DIR}/${documentId}.json`, chunks);
+      const chunksMeta = this.persistence.readJson<Record<string, string[]>>(INDEX_META) ?? {};
+      chunksMeta[documentId] = chunks.map(chunk => chunk.id);
+      this.persistence.writeJson(INDEX_META, chunksMeta);
+      this.markDocumentsIndexed([documentId], chunksMeta);
       return this.getStatus();
     }
 
@@ -50,6 +47,7 @@ export class IndexingService {
     }
 
     this.persistence.writeJson(INDEX_META, chunksMeta);
+    this.markDocumentsIndexed(Object.keys(chunksMeta), chunksMeta);
     return this.getStatus();
   }
 
@@ -126,5 +124,21 @@ export class IndexingService {
         wordCount: String(content.split(/\s+/).length),
       },
     };
+  }
+
+  private markDocumentsIndexed(documentIds: string[], chunksMeta: Record<string, string[]>): void {
+    const ids = new Set(documentIds);
+    const docs = this.persistence.readJson<Document[]>('documents-meta.json') ?? [];
+    const updated = docs.map(doc => {
+      if (!ids.has(doc.id)) return doc;
+
+      return {
+        ...doc,
+        status: 'indexed' as const,
+        chunks: chunksMeta[doc.id]?.length ?? doc.chunks,
+      };
+    });
+
+    this.persistence.writeJson('documents-meta.json', updated);
   }
 }

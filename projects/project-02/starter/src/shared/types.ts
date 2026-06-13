@@ -4,6 +4,7 @@ export interface Document {
   id: string;
   title: string;
   filename: string;
+  storedFilename: string;
   importedAt: string;
   size: number;
   status: 'imported' | 'indexing' | 'indexed' | 'error';
@@ -37,18 +38,32 @@ export interface QAHistory {
   response: QAResponse;
 }
 
+export interface IndexStatus {
+  status: 'idle' | 'indexing' | 'ready' | 'error';
+  currentIndexed: number;
+  totalDocuments: number;
+  lastIndexed: string | null;
+}
+
 export interface AppStatus {
   documentsLoaded: number;
   indexStatus: 'idle' | 'indexing' | 'ready' | 'error';
   lastActivity: string;
 }
 
+export interface ImportSelection {
+  canceled: boolean;
+  filePaths: string[];
+}
+
 /** IPC channel names -- single source of truth. */
 export const IPC_CHANNELS = {
   // Document operations
   LIST_DOCUMENTS: 'documents:list',
+  SELECT_IMPORT_FILES: 'documents:select-import-files',
   IMPORT_DOCUMENT: 'documents:import',
   GET_DOCUMENT: 'documents:get',
+  GET_DOCUMENT_CONTENT: 'documents:content',
   DELETE_DOCUMENT: 'documents:delete',
 
   // Indexing

@@ -1,32 +1,10 @@
-import React, { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { DocumentList } from './components/DocumentList';
 import { QuestionPanel } from './components/QuestionPanel';
 import { DocumentDetail } from './components/DocumentDetail';
 import { ImportPanel } from './components/ImportPanel';
 import { StatusBar } from './components/StatusBar';
-import { Document, AppStatus, QAResponse } from '../../shared/types';
-
-declare global {
-  interface Window {
-    knowledgeBase: {
-      documents: {
-        list: () => Promise<Document[]>;
-        import: (filePath: string) => Promise<Document>;
-        get: (id: string) => Promise<Document | null>;
-        delete: (id: string) => Promise<boolean>;
-      };
-      indexing: {
-        start: (documentId?: string) => Promise<{ status: string }>;
-        status: () => Promise<AppStatus>;
-        chunks: (documentId: string) => Promise<Array<{ id: string; content: string; index: number }>>;
-      };
-      qa: {
-        ask: (question: string) => Promise<QAResponse>;
-        history: () => Promise<Array<{ question: string; response: QAResponse }>>;
-      };
-    };
-  }
-}
+import { Document, AppStatus, QAResponse, IndexStatus } from '../shared/types';
 
 export function App() {
   const [documents, setDocuments] = useState<Document[]>([]);
@@ -38,25 +16,37 @@ export function App() {
   });
   const [lastResponse, setLastResponse] = useState<QAResponse | null>(null);
   const [showImport, setShowImport] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
 
   const refreshDocuments = useCallback(async () => {
     try {
       const docs = await window.knowledgeBase.documents.list();
       setDocuments(docs);
       const status = await window.knowledgeBase.indexing.status();
-      setAppStatus(status);
+      setAppStatus(toAppStatus(status));
     } catch (err) {
       console.error('Failed to refresh documents:', err);
     }
   }, []);
 
-  const handleImport = useCallback(async (filePath: string) => {
+  useEffect(() => {
+    void refreshDocuments();
+  }, [refreshDocuments]);
+
+  const handleImport = useCallback(async () => {
     try {
-      await window.knowledgeBase.documents.import(filePath);
+      setErrorMessage('');
+      const selection = await window.knowledgeBase.documents.selectImportFiles();
+      if (selection.canceled) return;
+
+      await Promise.all(selection.filePaths.map(filePath => (
+        window.knowledgeBase.documents.import(filePath)
+      )));
       await refreshDocuments();
       setShowImport(false);
     } catch (err) {
       console.error('Import failed:', err);
+      setErrorMessage(err instanceof Error ? err.message : 'Import failed.');
     }
   }, [refreshDocuments]);
 
@@ -75,13 +65,19 @@ export function App() {
 
   const handleDeleteDocument = useCallback(async (id: string) => {
     try {
-      await window.knowledgeBase.documents.delete(id);
+      setErrorMessage('');
+      const deleted = await window.knowledgeBase.documents.delete(id);
+      if (!deleted) {
+        setErrorMessage('The document could not be deleted.');
+        return;
+      }
       if (selectedDoc?.id === id) {
         setSelectedDoc(null);
       }
       await refreshDocuments();
     } catch (err) {
       console.error('Delete failed:', err);
+      setErrorMessage(err instanceof Error ? err.message : 'Delete failed.');
     }
   }, [selectedDoc, refreshDocuments]);
 
@@ -156,6 +152,19 @@ export function App() {
         {/* Right panel: Import, Document detail + Q&A */}
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
           <div style={{ flex: 1, overflow: 'auto', padding: '20px' }}>
+            {errorMessage && (
+              <div style={{
+                marginBottom: '16px',
+                padding: '10px 12px',
+                background: '#4a1f2c',
+                border: '1px solid #8b2252',
+                borderRadius: '4px',
+                color: '#ffd7e2',
+                fontSize: '13px',
+              }}>
+                {errorMessage}
+              </div>
+            )}
             {showImport ? (
               <ImportPanel onImport={handleImport} />
             ) : selectedDoc ? (
@@ -198,4 +207,12 @@ export function App() {
       <StatusBar status={appStatus} />
     </div>
   );
+}
+
+function toAppStatus(status: IndexStatus): AppStatus {
+  return {
+    documentsLoaded: status.totalDocuments,
+    indexStatus: status.status,
+    lastActivity: status.lastIndexed ?? '',
+  };
 }

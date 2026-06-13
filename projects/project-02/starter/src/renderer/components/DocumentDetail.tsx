@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Document, Chunk } from '../../../shared/types';
+import { useEffect, useState } from 'react';
+import { Document, Chunk } from '../../shared/types';
 
 interface Props {
   document: Document;
@@ -10,13 +10,50 @@ export function DocumentDetail({ document, onDelete }: Props) {
   const [chunks, setChunks] = useState<Chunk[]>([]);
   const [showChunks, setShowChunks] = useState(false);
   const [content, setContent] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState('');
 
   useEffect(() => {
-    window.knowledgeBase.indexing.chunks(document.id).then(setChunks);
+    let canceled = false;
+
+    async function loadDocumentData() {
+      try {
+        setErrorMessage('');
+        setContent(null);
+        const [loadedChunks, loadedContent] = await Promise.all([
+          window.knowledgeBase.indexing.chunks(document.id),
+          window.knowledgeBase.documents.content(document.id),
+        ]);
+
+        if (!canceled) {
+          setChunks(loadedChunks);
+          setContent(loadedContent);
+        }
+      } catch (err) {
+        if (!canceled) {
+          console.error('Failed to load document details:', err);
+          setErrorMessage('Unable to load document details.');
+        }
+      }
+    }
+
+    void loadDocumentData();
+
+    return () => {
+      canceled = true;
+    };
   }, [document.id]);
 
-  // TODO: Load document content for viewing -- not yet implemented
-  // This is part of the document-detail feature to be completed.
+  const handleIndex = async () => {
+    try {
+      setErrorMessage('');
+      await window.knowledgeBase.indexing.start(document.id);
+      const loadedChunks = await window.knowledgeBase.indexing.chunks(document.id);
+      setChunks(loadedChunks);
+    } catch (err) {
+      console.error('Indexing failed:', err);
+      setErrorMessage('Unable to index this document.');
+    }
+  };
 
   return (
     <div>
@@ -30,6 +67,20 @@ export function DocumentDetail({ document, onDelete }: Props) {
         <div>Status: {document.status}</div>
         {document.chunks !== undefined && <div>Chunks: {document.chunks}</div>}
       </div>
+
+      {errorMessage && (
+        <div style={{
+          marginBottom: '16px',
+          padding: '10px 12px',
+          background: '#4a1f2c',
+          border: '1px solid #8b2252',
+          borderRadius: '4px',
+          color: '#ffd7e2',
+          fontSize: '13px',
+        }}>
+          {errorMessage}
+        </div>
+      )}
 
       <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
         <button
@@ -48,7 +99,7 @@ export function DocumentDetail({ document, onDelete }: Props) {
         </button>
         {document.status !== 'indexed' && (
           <button
-            onClick={() => window.knowledgeBase.indexing.start(document.id)}
+            onClick={handleIndex}
             style={{
               padding: '6px 12px',
               background: '#533483',
@@ -80,9 +131,9 @@ export function DocumentDetail({ document, onDelete }: Props) {
         )}
       </div>
 
-      {/* Content viewer -- placeholder until document-detail feature is implemented */}
-      {content && (
+      {content !== null && (
         <div style={{
+          marginBottom: '16px',
           padding: '16px',
           background: '#1a1a3e',
           borderRadius: '6px',
@@ -91,7 +142,7 @@ export function DocumentDetail({ document, onDelete }: Props) {
           lineHeight: 1.6,
           whiteSpace: 'pre-wrap',
         }}>
-          {content}
+          {content || 'No content was extracted for this document.'}
         </div>
       )}
 

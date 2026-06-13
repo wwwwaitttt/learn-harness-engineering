@@ -38,25 +38,25 @@
       "id": "document-import",
       "name": "Document Import",
       "description": "Users can import .txt and .md files via ImportPanel with file picker",
-      "status": "not-started",
-      "evidence": null,
-      "testedAt": null
+      "status": "pass",
+      "evidence": "Implemented Electron open dialog via documents:select-import-files IPC, .txt/.md validation, stored file copy, content extraction, and metadata persistence. Verified with npm run check.",
+      "testedAt": "2026-06-13T00:00:00Z"
     },
     {
       "id": "document-detail",
       "name": "Document Detail with Content",
       "description": "DocumentDetail shows full document content, metadata, and delete button",
-      "status": "not-started",
-      "evidence": null,
-      "testedAt": null
+      "status": "pass",
+      "evidence": "DocumentDetail now loads document content through typed preload IPC, displays metadata and full text, supports delete, and refreshes chunks after indexing. Verified with npm run check.",
+      "testedAt": "2026-06-13T00:00:00Z"
     },
     {
       "id": "basic-persistence",
       "name": "Basic Persistence",
       "description": "Imported documents persist across app restarts via filesystem storage",
-      "status": "not-started",
-      "evidence": null,
-      "testedAt": null
+      "status": "pass",
+      "evidence": "PersistenceService creates content/chunks directories, uses atomic JSON/text writes, stores imported document metadata/content, and App refreshes documents on startup. Verified with npm run check.",
+      "testedAt": "2026-06-13T00:00:00Z"
     }
   ]
 }

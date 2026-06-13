@@ -6,13 +6,15 @@ declare global {
     knowledgeBase: {
       documents: {
         list: () => Promise<import('../shared/types').Document[]>;
+        selectImportFiles: () => Promise<import('../shared/types').ImportSelection>;
         import: (filePath: string) => Promise<import('../shared/types').Document>;
         get: (id: string) => Promise<import('../shared/types').Document | null>;
+        content: (id: string) => Promise<string | null>;
         delete: (id: string) => Promise<boolean>;
       };
       indexing: {
-        start: (documentId?: string) => Promise<import('../shared/types').AppStatus>;
-        status: () => Promise<import('../shared/types').AppStatus>;
+        start: (documentId?: string) => Promise<import('../shared/types').IndexStatus>;
+        status: () => Promise<import('../shared/types').IndexStatus>;
         chunks: (documentId: string) => Promise<import('../shared/types').Chunk[]>;
       };
       qa: {

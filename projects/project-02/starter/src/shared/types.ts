@@ -10,6 +10,11 @@ export interface Document {
   chunks?: number;
 }
 
+export interface DocumentDetailData {
+  document: Document;
+  content: string;
+}
+
 export interface Chunk {
   id: string;
   documentId: string;
@@ -48,6 +53,7 @@ export const IPC_CHANNELS = {
   // Document operations
   LIST_DOCUMENTS: 'documents:list',
   IMPORT_DOCUMENT: 'documents:import',
+  OPEN_IMPORT_DIALOG: 'documents:openImportDialog',
   GET_DOCUMENT: 'documents:get',
   DELETE_DOCUMENT: 'documents:delete',
 

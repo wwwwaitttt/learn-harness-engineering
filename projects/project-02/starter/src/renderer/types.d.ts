@@ -6,8 +6,9 @@ declare global {
     knowledgeBase: {
       documents: {
         list: () => Promise<import('../shared/types').Document[]>;
+        openImportDialog: () => Promise<string[]>;
         import: (filePath: string) => Promise<import('../shared/types').Document>;
-        get: (id: string) => Promise<import('../shared/types').Document | null>;
+        get: (id: string) => Promise<import('../shared/types').DocumentDetailData | null>;
         delete: (id: string) => Promise<boolean>;
       };
       indexing: {

@@ -2,7 +2,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { Chunk, Document } from '../shared/types';
 import { PersistenceService } from './persistence-service';
 
-const INDEX_META = 'index-meta.json';
+const INDEX_META = 'index/index-meta.json';
 const CHUNKS_DIR = 'chunks';
 
 interface IndexStatus {
@@ -22,31 +22,39 @@ export class IndexingService {
   /** Start indexing documents. If documentId is provided, index only that document. */
   async startIndexing(documentId?: string): Promise<IndexStatus> {
     const status = this.getStatus();
+    const chunksMeta = this.persistence.readJson<Record<string, string[]>>(INDEX_META) ?? {};
 
     if (documentId) {
       // Index a single document
       const content = this.persistence.readText(`content/${documentId}.txt`);
       if (!content) {
+        this.updateDocument(documentId, { status: 'error' });
         return { ...status, status: 'error' };
       }
       const chunks = this.chunkDocument(documentId, content);
       this.persistence.writeJson(`${CHUNKS_DIR}/${documentId}.json`, chunks);
+      chunksMeta[documentId] = chunks.map(c => c.id);
+      this.persistence.writeJson(INDEX_META, chunksMeta);
+      this.updateDocument(documentId, { status: 'indexed', chunks: chunks.length });
       return this.getStatus();
     }
 
     // Index all documents that haven't been indexed yet
     const docsMeta = this.persistence.readJson<Document[]>('documents-meta.json') ?? [];
-    const chunksMeta = this.persistence.readJson<Record<string, string[]>>(INDEX_META) ?? {};
 
     for (const doc of docsMeta) {
       if (chunksMeta[doc.id]) continue;
 
       const content = this.persistence.readText(`content/${doc.id}.txt`);
-      if (!content) continue;
+      if (!content) {
+        this.updateDocument(doc.id, { status: 'error' });
+        continue;
+      }
 
       const chunks = this.chunkDocument(doc.id, content);
       this.persistence.writeJson(`${CHUNKS_DIR}/${doc.id}.json`, chunks);
       chunksMeta[doc.id] = chunks.map(c => c.id);
+      this.updateDocument(doc.id, { status: 'indexed', chunks: chunks.length });
     }
 
     this.persistence.writeJson(INDEX_META, chunksMeta);
@@ -126,5 +134,14 @@ export class IndexingService {
         wordCount: String(content.split(/\s+/).length),
       },
     };
+  }
+
+  private updateDocument(id: string, updates: Partial<Document>): void {
+    const docs = this.persistence.readJson<Document[]>('documents-meta.json') ?? [];
+    const docIndex = docs.findIndex(doc => doc.id === id);
+    if (docIndex === -1) return;
+
+    docs[docIndex] = { ...docs[docIndex], ...updates };
+    this.persistence.writeJson('documents-meta.json', docs);
   }
 }

@@ -1,32 +1,10 @@
-import React, { useState, useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { DocumentList } from './components/DocumentList';
 import { QuestionPanel } from './components/QuestionPanel';
 import { DocumentDetail } from './components/DocumentDetail';
 import { ImportPanel } from './components/ImportPanel';
 import { StatusBar } from './components/StatusBar';
-import { Document, AppStatus, QAResponse } from '../../shared/types';
-
-declare global {
-  interface Window {
-    knowledgeBase: {
-      documents: {
-        list: () => Promise<Document[]>;
-        import: (filePath: string) => Promise<Document>;
-        get: (id: string) => Promise<Document | null>;
-        delete: (id: string) => Promise<boolean>;
-      };
-      indexing: {
-        start: (documentId?: string) => Promise<{ status: string }>;
-        status: () => Promise<AppStatus>;
-        chunks: (documentId: string) => Promise<Array<{ id: string; content: string; index: number }>>;
-      };
-      qa: {
-        ask: (question: string) => Promise<QAResponse>;
-        history: () => Promise<Array<{ question: string; response: QAResponse }>>;
-      };
-    };
-  }
-}
+import { AppStatus, Citation, Document, QAResponse } from '../shared/types';
 
 export function App() {
   const [documents, setDocuments] = useState<Document[]>([]);
@@ -43,17 +21,34 @@ export function App() {
     try {
       const docs = await window.knowledgeBase.documents.list();
       setDocuments(docs);
+      setSelectedDoc(current => {
+        if (!current) return current;
+        return docs.find(doc => doc.id === current.id) ?? null;
+      });
       const status = await window.knowledgeBase.indexing.status();
       setAppStatus(status);
+      return docs;
     } catch (err) {
       console.error('Failed to refresh documents:', err);
+      return [];
     }
   }, []);
 
-  const handleImport = useCallback(async (filePath: string) => {
+  useEffect(() => {
+    void refreshDocuments();
+  }, [refreshDocuments]);
+
+  const handleImport = useCallback(async (filePaths: string[]) => {
     try {
-      await window.knowledgeBase.documents.import(filePath);
-      await refreshDocuments();
+      const imported: Document[] = [];
+      for (const filePath of filePaths) {
+        imported.push(await window.knowledgeBase.documents.import(filePath));
+      }
+      const docs = await refreshDocuments();
+      const lastImported = imported[imported.length - 1];
+      if (lastImported) {
+        setSelectedDoc(docs.find(doc => doc.id === lastImported.id) ?? lastImported);
+      }
       setShowImport(false);
     } catch (err) {
       console.error('Import failed:', err);
@@ -162,6 +157,9 @@ export function App() {
               <DocumentDetail
                 document={selectedDoc}
                 onDelete={handleDeleteDocument}
+                onIndexed={async () => {
+                  await refreshDocuments();
+                }}
               />
             ) : (
               <div style={{ color: '#666', textAlign: 'center', paddingTop: '40px' }}>
@@ -180,7 +178,7 @@ export function App() {
                 {lastResponse.citations.length > 0 && (
                   <div style={{ marginTop: '10px', fontSize: '12px', color: '#8888bb' }}>
                     <strong>Citations:</strong>
-                    {lastResponse.citations.map((c, i) => (
+                    {lastResponse.citations.map((c: Citation, i: number) => (
                       <div key={i} style={{ marginTop: '4px', paddingLeft: '8px', borderLeft: '2px solid #533483' }}>
                         {c.documentTitle} (chunk {c.chunkIndex}): {c.excerpt.substring(0, 100)}...
                       </div>

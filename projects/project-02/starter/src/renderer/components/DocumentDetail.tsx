@@ -1,34 +1,73 @@
-import React, { useEffect, useState } from 'react';
-import { Document, Chunk } from '../../../shared/types';
+import { useEffect, useState } from 'react';
+import { Chunk, Document, DocumentDetailData } from '../../shared/types';
 
 interface Props {
   document: Document;
   onDelete?: (id: string) => void;
+  onIndexed?: () => void | Promise<void>;
 }
 
-export function DocumentDetail({ document, onDelete }: Props) {
+export function DocumentDetail({ document, onDelete, onIndexed }: Props) {
   const [chunks, setChunks] = useState<Chunk[]>([]);
   const [showChunks, setShowChunks] = useState(false);
   const [content, setContent] = useState<string | null>(null);
+  const [detail, setDetail] = useState<DocumentDetailData | null>(null);
+  const [isIndexing, setIsIndexing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadDocument = async () => {
+    const [nextDetail, nextChunks] = await Promise.all([
+      window.knowledgeBase.documents.get(document.id),
+      window.knowledgeBase.indexing.chunks(document.id),
+    ]);
+
+    setDetail(nextDetail);
+    setContent(nextDetail?.content ?? null);
+    setChunks(nextChunks);
+  };
 
   useEffect(() => {
-    window.knowledgeBase.indexing.chunks(document.id).then(setChunks);
+    setContent(null);
+    setDetail(null);
+    setChunks([]);
+    setShowChunks(false);
+    setError(null);
+
+    void loadDocument().catch(err => {
+      console.error('Failed to load document:', err);
+      setError(err instanceof Error ? err.message : 'Failed to load document.');
+    });
   }, [document.id]);
 
-  // TODO: Load document content for viewing -- not yet implemented
-  // This is part of the document-detail feature to be completed.
+  const handleIndex = async () => {
+    setIsIndexing(true);
+    setError(null);
+
+    try {
+      await window.knowledgeBase.indexing.start(document.id);
+      await loadDocument();
+      await onIndexed?.();
+    } catch (err) {
+      console.error('Failed to index document:', err);
+      setError(err instanceof Error ? err.message : 'Failed to index document.');
+    } finally {
+      setIsIndexing(false);
+    }
+  };
+
+  const displayedDocument = detail?.document ?? document;
 
   return (
     <div>
       <h2 style={{ fontSize: '20px', fontWeight: 600, marginBottom: '8px' }}>
-        {document.title}
+        {displayedDocument.title}
       </h2>
       <div style={{ fontSize: '13px', color: '#888', marginBottom: '16px' }}>
-        <div>Filename: {document.filename}</div>
-        <div>Imported: {new Date(document.importedAt).toLocaleString()}</div>
-        <div>Size: {(document.size / 1024).toFixed(1)} KB</div>
-        <div>Status: {document.status}</div>
-        {document.chunks !== undefined && <div>Chunks: {document.chunks}</div>}
+        <div>Filename: {displayedDocument.filename}</div>
+        <div>Imported: {new Date(displayedDocument.importedAt).toLocaleString()}</div>
+        <div>Size: {(displayedDocument.size / 1024).toFixed(1)} KB</div>
+        <div>Status: {displayedDocument.status}</div>
+        {displayedDocument.chunks !== undefined && <div>Chunks: {displayedDocument.chunks}</div>}
       </div>
 
       <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
@@ -46,20 +85,21 @@ export function DocumentDetail({ document, onDelete }: Props) {
         >
           {showChunks ? 'Hide' : 'Show'} Chunks ({chunks.length})
         </button>
-        {document.status !== 'indexed' && (
+        {displayedDocument.status !== 'indexed' && (
           <button
-            onClick={() => window.knowledgeBase.indexing.start(document.id)}
+            onClick={() => void handleIndex()}
+            disabled={isIndexing}
             style={{
               padding: '6px 12px',
-              background: '#533483',
+              background: isIndexing ? '#33334f' : '#533483',
               color: '#fff',
               border: 'none',
               borderRadius: '4px',
-              cursor: 'pointer',
+              cursor: isIndexing ? 'wait' : 'pointer',
               fontSize: '12px',
             }}
           >
-            Index Document
+            {isIndexing ? 'Indexing...' : 'Index Document'}
           </button>
         )}
         {onDelete && (
@@ -80,8 +120,13 @@ export function DocumentDetail({ document, onDelete }: Props) {
         )}
       </div>
 
-      {/* Content viewer -- placeholder until document-detail feature is implemented */}
-      {content && (
+      {error && (
+        <div style={{ marginBottom: '12px', color: '#e57373', fontSize: '12px' }}>
+          {error}
+        </div>
+      )}
+
+      {content !== null && (
         <div style={{
           padding: '16px',
           background: '#1a1a3e',
@@ -91,7 +136,7 @@ export function DocumentDetail({ document, onDelete }: Props) {
           lineHeight: 1.6,
           whiteSpace: 'pre-wrap',
         }}>
-          {content}
+          {content || 'This document is empty.'}
         </div>
       )}
 

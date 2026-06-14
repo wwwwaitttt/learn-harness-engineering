@@ -38,25 +38,25 @@
       "id": "document-import",
       "name": "Document Import",
       "description": "Users can import .txt and .md files via ImportPanel with file picker",
-      "status": "not-started",
-      "evidence": null,
-      "testedAt": null
+      "status": "pass",
+      "evidence": "ImportPanel opens Electron multi-file dialog for .txt/.md files; preload/main expose documents:openImportDialog; service e2e verified .txt/.md import and unsupported extension rejection. npm run check and npm run build pass.",
+      "testedAt": "2026-06-13T09:11:41Z"
     },
     {
       "id": "document-detail",
       "name": "Document Detail with Content",
       "description": "DocumentDetail shows full document content, metadata, and delete button",
-      "status": "not-started",
-      "evidence": null,
-      "testedAt": null
+      "status": "pass",
+      "evidence": "DocumentDetail loads documents.get(id) detail content plus chunks, renders metadata/content/delete/index controls, and refreshes after indexing. Service e2e verified detail content, indexing metadata updates, chunks, and delete cleanup. npm run check and npm run build pass.",
+      "testedAt": "2026-06-13T09:11:41Z"
     },
     {
       "id": "basic-persistence",
       "name": "Basic Persistence",
       "description": "Imported documents persist across app restarts via filesystem storage",
-      "status": "not-started",
-      "evidence": null,
-      "testedAt": null
+      "status": "pass",
+      "evidence": "App refreshes document list on launch; DocumentService persists metadata, content, and id-based document copies through PersistenceService atomic writes. Service e2e verified filesystem-backed import, indexing metadata, and cleanup. npm run check and npm run build pass.",
+      "testedAt": "2026-06-13T09:11:41Z"
     }
   ]
 }

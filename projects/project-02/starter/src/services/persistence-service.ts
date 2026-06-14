@@ -31,7 +31,9 @@ export class PersistenceService {
     const fullPath = path.join(this.dataDir, relativePath);
     const dir = path.dirname(fullPath);
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(fullPath, JSON.stringify(data, null, 2), 'utf-8');
+    const tempPath = `${fullPath}.${process.pid}.tmp`;
+    fs.writeFileSync(tempPath, JSON.stringify(data, null, 2), 'utf-8');
+    fs.renameSync(tempPath, fullPath);
   }
 
   /** Read a text file. */
@@ -46,7 +48,17 @@ export class PersistenceService {
     const fullPath = path.join(this.dataDir, relativePath);
     const dir = path.dirname(fullPath);
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(fullPath, content, 'utf-8');
+    const tempPath = `${fullPath}.${process.pid}.tmp`;
+    fs.writeFileSync(tempPath, content, 'utf-8');
+    fs.renameSync(tempPath, fullPath);
+  }
+
+  /** Delete a stored file if it exists. */
+  deleteFile(relativePath: string): void {
+    const fullPath = path.join(this.dataDir, relativePath);
+    if (fs.existsSync(fullPath)) {
+      fs.unlinkSync(fullPath);
+    }
   }
 
   /** Copy a file into the documents directory. */
